@@ -1,0 +1,65 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+*.egg
+venv/
+.venv/
+env/
+.env
+ENV/
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+.nox/
+coverage.xml
+*.cover
+*.log
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Config secrets
+config/config.yaml
+config/secrets.yaml
+*.pem
+*.key
+*.cert
+
+# Docker
+.docker/
+
+# Kubernetes secrets
+k8s/secrets/
+
+# ML models (large files)
+models/*.pkl
+models/*.joblib
+models/*.h5
+!models/.gitkeep
+
+# Logs
+logs/
+*.log
+
+# Data
+data/raw/
+data/processed/
+!data/.gitkeep
