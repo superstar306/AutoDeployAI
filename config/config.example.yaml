@@ -1,0 +1,66 @@
+app:
+  name: AutoDeployAI
+  env: production
+  log_level: INFO
+
+ai:
+  confidence_threshold: 0.85
+  rollback_threshold: 0.40
+  model_path: models/deployment_classifier.pkl
+  rl_model_path: models/rl_agent.zip
+  retrain_interval_hours: 24
+  min_training_samples: 500
+
+cicd:
+  rollback_window_minutes: 15
+  health_check_retries: 5
+  health_check_interval_seconds: 30
+  deployment_timeout_seconds: 600
+
+monitoring:
+  prometheus_url: http://prometheus:9090
+  elasticsearch_url: http://elasticsearch:9200
+  metrics_scrape_interval_seconds: 15
+  alert_cooldown_minutes: 5
+
+  thresholds:
+    error_rate_percent: 2.0
+    p99_latency_ms: 500
+    cpu_usage_percent: 85.0
+    memory_usage_percent: 90.0
+
+kubernetes:
+  namespace: default
+  in_cluster: true
+  kubeconfig_path: ~/.kube/config
+
+integrations:
+  slack:
+    enabled: true
+    webhook_url: ""
+    channel: "#deployments"
+    alert_channel: "#incidents"
+
+  pagerduty:
+    enabled: true
+    routing_key: ""
+    severity_map:
+      critical: P1
+      high: P2
+      medium: P3
+      low: P4
+
+database:
+  url: postgresql://user:pass@localhost:5432/autodeployai
+  pool_size: 10
+  max_overflow: 20
+
+redis:
+  url: redis://localhost:6379/0
+
+security:
+  jwt_secret: ""
+  jwt_expire_minutes: 60
+  rbac_enabled: true
+  audit_log_enabled: true
+  allowed_ips: []
