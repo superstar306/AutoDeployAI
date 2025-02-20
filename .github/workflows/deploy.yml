@@ -1,0 +1,111 @@
+name: Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment
+        required: true
+        type: choice
+        options: [staging, production]
+      image_tag:
+        description: Docker image tag to deploy
+        required: true
+      skip_ai_gate:
+        description: Skip AI approval gate (emergency only)
+        required: false
+        type: boolean
+        default: false
+
+jobs:
+  ai-gate:
+    name: AI Deployment Gate
+    runs-on: ubuntu-latest
+    if: ${{ !inputs.skip_ai_gate }}
+    outputs:
+      approved: ${{ steps.gate.outputs.approved }}
+      confidence: ${{ steps.gate.outputs.confidence }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - id: gate
+        run: |
+          python -m src.ai_engine.decision_engine \
+            --mode gate \
+            --env ${{ inputs.environment }} \
+            --image-tag ${{ inputs.image_tag }} \
+            --output-github-output
+        env:
+          PROMETHEUS_URL: ${{ secrets.PROMETHEUS_URL }}
+          AI_MODEL_PATH: models/deployment_classifier.pkl
+
+  deploy-staging:
+    name: Deploy to Staging
+    runs-on: ubuntu-latest
+    needs: ai-gate
+    if: inputs.environment == 'staging' && (needs.ai-gate.outputs.approved == 'true' || inputs.skip_ai_gate)
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-kubectl@v3
+      - run: |
+          kubectl set image deployment/autodeployai \
+            autodeployai=ghcr.io/${{ github.repository }}:${{ inputs.image_tag }} \
+            -n staging
+          kubectl rollout status deployment/autodeployai -n staging --timeout=300s
+        env:
+          KUBECONFIG_DATA: ${{ secrets.KUBECONFIG_STAGING }}
+
+  deploy-production:
+    name: Deploy to Production
+    runs-on: ubuntu-latest
+    needs: [ai-gate, deploy-staging]
+    if: |
+      inputs.environment == 'production' &&
+      (needs.ai-gate.outputs.approved == 'true' || inputs.skip_ai_gate) &&
+      needs.deploy-staging.result == 'success'
+    environment:
+      name: production
+      url: https://autodeployai.example.com
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-kubectl@v3
+      - run: |
+          kubectl set image deployment/autodeployai \
+            autodeployai=ghcr.io/${{ github.repository }}:${{ inputs.image_tag }} \
+            -n production
+          kubectl rollout status deployment/autodeployai -n production --timeout=600s
+        env:
+          KUBECONFIG_DATA: ${{ secrets.KUBECONFIG_PROD }}
+
+      - name: Post-deploy health monitor
+        run: |
+          python -m src.cicd.deployment \
+            --mode monitor \
+            --namespace production \
+            --app autodeployai \
+            --window-minutes 15
+        env:
+          PROMETHEUS_URL: ${{ secrets.PROMETHEUS_URL }}
+
+      - name: Notify Slack
+        if: always()
+        uses: slackapi/slack-github-action@v1.26.0
+        with:
+          payload: |
+            {
+              "text": "Deployment ${{ job.status }}: autodeployai:${{ inputs.image_tag }} → production",
+              "blocks": [{
+                "type": "section",
+                "text": {
+                  "type": "mrkdwn",
+                  "text": "*Deployment ${{ job.status }}*\nApp: `autodeployai`\nImage: `${{ inputs.image_tag }}`\nEnv: `production`\nAI confidence: `${{ needs.ai-gate.outputs.confidence }}`"
+                }
+              }]
+            }
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
