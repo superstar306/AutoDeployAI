@@ -69,6 +69,7 @@ class OnlineLearner:
         self.collector = collector
         self.retrain_interval_hours = retrain_interval_hours
         self._last_retrain: datetime | None = None
+        self._retrain_count: int = 0
 
     def process_outcome(self, outcome: DeploymentOutcome) -> None:
         self.collector.record(outcome)
@@ -117,3 +118,4 @@ class OnlineLearner:
             "db_query_latency_ms", "cache_hit_rate",
         ]
         return np.array([metrics.get(k, 0.0) for k in keys], dtype=np.float32)
+
