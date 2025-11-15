@@ -1,0 +1,43 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: autodeployai
+  namespace: autodeployai
+  labels:
+    app: autodeployai
+spec:
+  type: ClusterIP
+  selector:
+    app: autodeployai
+    component: api
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8000
+      protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: autodeployai
+  namespace: autodeployai
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - autodeployai.example.com
+      secretName: autodeployai-tls
+  rules:
+    - host: autodeployai.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: autodeployai
+                port:
+                  name: http
