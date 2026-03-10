@@ -1,4 +1,4 @@
-# AutoDeployAI — Intelligent Deployment & Triage
+# AutoDeployAI v1.0.0 — Intelligent Deployment & Triage
 
 AutoDeployAI is an autonomous deployment management platform that combines CI/CD automation with an AI-powered decision engine to make intelligent deployment, rollback, and incident triage decisions.
 
@@ -80,3 +80,4 @@ flake8 src/ tests/
 ## License
 
 MIT License — see [LICENSE](LICENSE)
+
